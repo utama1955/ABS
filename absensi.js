@@ -151,7 +151,7 @@ async function muatDataKaryawan() {
       hasilFilterKaryawan = daftarKaryawan;
       renderKaryawanDropdown(hasilFilterKaryawan);
       if (inputNama) {
-        inputNama.placeholder = "Ketik nama karyawan";
+        inputNama.placeholder = "Ketik nama karyawan (misal: Baha)";
       }
     } else if (inputNama) {
       inputNama.placeholder = "Gagal memuat daftar karyawan";
