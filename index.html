@@ -69,6 +69,20 @@ body{
   box-sizing:border-box;
 }
 
+.banner-box{
+  width:100%;
+  margin-bottom:15px;
+  border-radius:8px;
+  overflow:hidden;
+}
+
+.banner-box img{
+  width:100%;
+  height:auto;
+  display:block;
+  object-fit:cover;
+}
+
 h2{
   text-align:center;
   margin-top:0;
@@ -270,6 +284,10 @@ button:disabled{
 <body>
 
 <div class="container">
+  <div class="banner-box">
+    <img src="Banner.png" alt="Banner Absensi">
+  </div>
+
   <h2>FORM ABSENSI</h2>
   <div id="jamLive" class="jam-live">Memuat waktu...</div>
 
