@@ -260,7 +260,10 @@ button:disabled{
       <img id="previewImg" src="" alt="Preview Foto">
     </div>
 
-    <div id="gpsStatus" class="gps-status">📍 Mendeteksi lokasi GPS...</div>
+    <div class="gps-status" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <span id="gpsStatus">📍 Mendeteksi lokasi GPS...</span>
+      <span onclick="ambilLokasiGPS()" style="color:#2c5364; font-weight:bold; cursor:pointer; text-decoration:underline; white-space:nowrap;">🔄 Cek Ulang</span>
+    </div>
 
     <button type="button" id="btnAbsen" onclick="kirimAbsensi()">
       KIRIM ABSENSI
