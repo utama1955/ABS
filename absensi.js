@@ -1,8 +1,146 @@
 // ========================================
-// GLOBAL LOCK (ANTI DOUBLE SUBMIT)
+// GLOBAL STATE
 // ========================================
 let isProcessing = false;
 let koordinatGPS = "";
+let daftarKaryawan = [];
+let hasilFilterKaryawan = [];
+let karyawanTerpilih = null;
+
+// ========================================
+// MUAT DAFTAR KARYAWAN (NAMA, NIP, CABANG)
+// ========================================
+async function muatDataKaryawan() {
+  const inputNama = document.getElementById("nama");
+  if (inputNama) {
+    inputNama.placeholder = "Memuat daftar karyawan...";
+  }
+
+  try {
+    const response = await fetch(API_URL);
+    const data = await response.json();
+
+    if (data && Array.isArray(data.karyawan)) {
+      daftarKaryawan = data.karyawan;
+      hasilFilterKaryawan = daftarKaryawan;
+      renderKaryawanDropdown(hasilFilterKaryawan);
+      if (inputNama) {
+        inputNama.placeholder = "Ketik nama karyawan (misal: Baha)";
+      }
+    } else if (inputNama) {
+      inputNama.placeholder = "Gagal memuat daftar karyawan";
+    }
+  } catch (err) {
+    console.error("Gagal memuat DataKaryawan:", err);
+    if (inputNama) {
+      inputNama.placeholder = "Gagal memuat daftar, refresh halaman";
+    }
+  }
+}
+
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderKaryawanDropdown(list) {
+  const dropdown = document.getElementById("namaDropdown");
+  if (!dropdown) return;
+
+  if (!list || list.length === 0) {
+    dropdown.innerHTML = `<div class="dropdown-option" style="color:#888; cursor:default;">Nama tidak ditemukan</div>`;
+    return;
+  }
+
+  dropdown.innerHTML = list.map(function(item, index) {
+    return `
+      <div class="dropdown-option" onclick="pilihKaryawan(${index})">
+        <strong>${escapeHtml(item.nama)}</strong>
+        <span class="option-sub">NIP: ${escapeHtml(item.nip || "-")} &bull; Cabang: ${escapeHtml(item.cabang || "-")}</span>
+      </div>
+    `;
+  }).join("");
+}
+
+function bukaKaryawanDropdown() {
+  document.querySelectorAll(".dropdown-list").forEach(function(list) {
+    if (list.id !== "namaDropdown") list.classList.remove("open");
+  });
+  const dropdown = document.getElementById("namaDropdown");
+  if (dropdown) {
+    filterKaryawanDropdown();
+    dropdown.classList.add("open");
+  }
+}
+
+function onKetikNama() {
+  // Jika teks diubah setelah memilih, kosongkan NIP & Cabang agar tidak salah data
+  karyawanTerpilih = null;
+  document.getElementById("nip").value = "";
+  document.getElementById("cabang").value = "";
+
+  const val = document.getElementById("nama").value;
+  const clearBtn = document.getElementById("clearNamaBtn");
+  if (clearBtn) {
+    clearBtn.style.display = val.length > 0 ? "block" : "none";
+  }
+
+  filterKaryawanDropdown();
+}
+
+function filterKaryawanDropdown() {
+  const kataKunci = (document.getElementById("nama").value || "").trim().toLowerCase();
+  const dropdown = document.getElementById("namaDropdown");
+  if (!dropdown) return;
+
+  hasilFilterKaryawan = daftarKaryawan.filter(function(item) {
+    return (
+      item.nama.toLowerCase().includes(kataKunci) ||
+      item.nip.toLowerCase().includes(kataKunci)
+    );
+  });
+
+  renderKaryawanDropdown(hasilFilterKaryawan);
+  dropdown.classList.add("open");
+}
+
+function pilihKaryawan(index) {
+  const item = hasilFilterKaryawan[index];
+  if (!item) return;
+
+  karyawanTerpilih = item;
+  document.getElementById("nama").value = item.nama;
+  document.getElementById("nip").value = item.nip;
+  document.getElementById("cabang").value = item.cabang;
+
+  const clearBtn = document.getElementById("clearNamaBtn");
+  if (clearBtn) {
+    clearBtn.style.display = "block";
+  }
+
+  document.getElementById("namaDropdown").classList.remove("open");
+}
+
+function resetPilihanKaryawan() {
+  karyawanTerpilih = null;
+  document.getElementById("nama").value = "";
+  document.getElementById("nip").value = "";
+  document.getElementById("cabang").value = "";
+
+  const clearBtn = document.getElementById("clearNamaBtn");
+  if (clearBtn) {
+    clearBtn.style.display = "none";
+  }
+
+  hasilFilterKaryawan = daftarKaryawan;
+  renderKaryawanDropdown(hasilFilterKaryawan);
+  document.getElementById("nama").focus();
+  document.getElementById("namaDropdown").classList.add("open");
+}
 
 // ========================================
 // DETEKSI LOKASI GPS (WAJIB AKTIF)
@@ -57,23 +195,18 @@ function ambilLokasiGPS() {
   });
 }
 
-// Jalankan deteksi lokasi otomatis saat halaman dibuka
 document.addEventListener("DOMContentLoaded", function() {
+  muatDataKaryawan();
   ambilLokasiGPS();
 });
 
 // ========================================
-// SANITASI INPUT
+// SANITASI & KOMPRES FOTO
 // ========================================
 function cleanInput(text) {
-  return text
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-// ========================================
-// KOMPRES FOTO & KONVERSI KE BASE64
-// ========================================
 function compressFotoBase64(file) {
   return new Promise(function(resolve, reject) {
     const reader = new FileReader();
@@ -124,7 +257,7 @@ function compressFotoBase64(file) {
 }
 
 // ========================================
-// KIRIM DATA ABSENSI KE GOOGLE APPS SCRIPT
+// KIRIM DATA ABSENSI
 // ========================================
 async function kirimAbsensi() {
   if (isProcessing) return;
@@ -137,20 +270,18 @@ async function kirimAbsensi() {
   btn.innerText = "Memproses...";
 
   try {
-    const nama = document.getElementById("nama").value.trim();
-    const cabang = document.getElementById("cabang").value.trim();
     const jenisAbsen = document.getElementById("jenisAbsen").value.trim();
     const keterangan = document.getElementById("keterangan").value.trim();
     const fileFoto = document.getElementById("foto").files[0];
 
-    // Validasi wajib
-    if (!nama || !cabang || !jenisAbsen) {
-      alert("Nama, Cabang, dan Jenis Absensi wajib diisi!");
+    // Pastikan nama sudah dipilih dari daftar dropdown DataKaryawan
+    if (!karyawanTerpilih) {
+      alert("Silakan ketik dan pilih Nama Karyawan dari daftar yang muncul!");
       return resetButton();
     }
 
-    if (nama.length < 3) {
-      alert("Nama minimal 3 karakter");
+    if (!jenisAbsen) {
+      alert("Jenis Absensi wajib dipilih!");
       return resetButton();
     }
 
@@ -172,7 +303,7 @@ async function kirimAbsensi() {
       return resetButton();
     }
 
-    // WAJIBKAN LOKASI GPS AKTIF
+    // Wajibkan GPS aktif
     if (!koordinatGPS) {
       hasil.innerHTML = "Mendeteksi lokasi GPS...";
       const lokasiBerhasil = await ambilLokasiGPS();
@@ -191,8 +322,9 @@ async function kirimAbsensi() {
     hasil.innerHTML = "Menyimpan absensi ke Google Drive...";
 
     const formData = new FormData();
-    formData.append("nama", cleanInput(nama.toUpperCase()));
-    formData.append("cabang", cleanInput(cabang));
+    formData.append("nip", karyawanTerpilih.nip);
+    formData.append("nama", karyawanTerpilih.nama);
+    formData.append("cabang", karyawanTerpilih.cabang);
     formData.append("jenis_absen", cleanInput(jenisAbsen));
     formData.append("keterangan", cleanInput(keterangan || "-"));
     formData.append("lokasi", koordinatGPS);
@@ -209,16 +341,22 @@ async function kirimAbsensi() {
 
     if (data.success) {
       document.getElementById("modalDetail").innerHTML = `
-        <strong>Nama:</strong> ${cleanInput(nama.toUpperCase())}<br>
-        <strong>Cabang:</strong> ${cleanInput(cabang)}<br>
+        <strong>Nama:</strong> ${escapeHtml(data.nama || karyawanTerpilih.nama)}<br>
+        <strong>NIP:</strong> ${escapeHtml(data.nip || karyawanTerpilih.nip)}<br>
+        <strong>Cabang:</strong> ${escapeHtml(data.cabang || karyawanTerpilih.cabang)}<br>
         <strong>Status:</strong> ${cleanInput(jenisAbsen)}<br>
         <strong>Waktu:</strong> ${data.waktu}
       `;
       document.getElementById("successModal").style.display = "flex";
 
-      // Reset form & perbarui titik lokasi untuk absensi berikutnya
+      // Reset form & state pilihan
       document.getElementById("formAbsensi").reset();
+      karyawanTerpilih = null;
+      const clearBtn = document.getElementById("clearNamaBtn");
+      if (clearBtn) clearBtn.style.display = "none";
       document.getElementById("previewBox").style.display = "none";
+      hasilFilterKaryawan = daftarKaryawan;
+      renderKaryawanDropdown(hasilFilterKaryawan);
       hasil.innerHTML = "";
       ambilLokasiGPS();
     } else {
@@ -232,9 +370,6 @@ async function kirimAbsensi() {
   resetButton();
 }
 
-// ========================================
-// RESET TOMBOL & TUTUP MODAL
-// ========================================
 function resetButton() {
   const btn = document.getElementById("btnAbsen");
   btn.disabled = false;
