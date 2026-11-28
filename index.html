@@ -103,7 +103,28 @@ label{
   display:block;
   margin-top:12px;
   font-size:14px;
+  font-weight:600;
+  color:#222;
+}
+
+.wajib-tag{
+  color:#e74c3c;
+  font-size:12px;
+  font-weight:bold;
+  margin-left:3px;
+}
+
+.field-error{
+  display:none;
+  color:#e74c3c;
+  font-size:12px;
+  margin-top:4px;
   font-weight:500;
+}
+
+.input-error{
+  border-color:#e74c3c !important;
+  background-color:#fff8f8 !important;
 }
 
 input, textarea, select{
@@ -217,86 +238,35 @@ textarea{
   min-height:70px;
 }
 
-/* LIVE CAMERA SELFIE STYLING */
-.camera-container{
-  margin-top:8px;
-  background:#111;
-  border-radius:8px;
-  overflow:hidden;
-  border:1px solid #ccc;
-  position:relative;
-  text-align:center;
-  min-height:180px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-}
-
-.camera-container video{
-  width:100%;
-  max-height:300px;
-  display:none;
-  object-fit:cover;
-  transform:scaleX(-1);
-}
-
-.camera-container img{
-  width:100%;
-  max-height:300px;
-  display:none;
-  object-fit:cover;
-}
-
-.camera-msg{
-  padding:22px 14px;
-  color:#fff;
-  font-size:13px;
-  line-height:1.5;
-  display:block;
-}
-
-.camera-actions{
-  display:flex;
-  gap:8px;
-  margin-top:8px;
-}
-
-.btn-cam{
-  width:100%;
-  margin-top:0;
-  padding:11px 12px;
-  font-size:14px;
-  border-radius:6px;
-  background:#1f6f8b;
-  color:white;
-  border:none;
-  cursor:pointer;
-  font-weight:bold;
-}
-
-.btn-cam:hover{
-  background:#165268;
-}
-
-.btn-cam.secondary{
-  background:#6c757d;
-}
-
-.btn-cam.secondary:hover{
-  background:#545b62;
-}
-
-.gps-status{
+.preview-box{
   margin-top:10px;
-  font-size:12px;
-  color:#555;
+  text-align:center;
+  display:none;
+}
+
+.preview-box img{
+  max-width:100%;
+  max-height:200px;
+  border-radius:8px;
+  border:1px solid #ddd;
+}
+
+.gps-box{
+  margin-top:6px;
+  padding:11px 12px;
+  border:1px solid #ccc;
+  border-radius:6px;
+  background:#f9fbfc;
+  font-size:13px;
+  color:#444;
   display:flex;
   justify-content:space-between;
   align-items:center;
   gap:8px;
+  transition:0.3s;
 }
 
-button.btn-submit{
+button{
   width:100%;
   padding:14px;
   margin-top:18px;
@@ -310,11 +280,11 @@ button.btn-submit{
   transition:0.3s;
 }
 
-button.btn-submit:hover{
+button:hover{
   background:#203a43;
 }
 
-button.btn-submit:disabled{
+button:disabled{
   background:#95a5a6;
   cursor:not-allowed;
 }
@@ -347,13 +317,14 @@ button.btn-submit:disabled{
   <h2>FORM ABSENSI</h2>
   <div id="jamLive" class="jam-live">Memuat waktu...</div>
 
-  <form id="formAbsensi">
-    <label>Nama Karyawan <small>(ketik huruf nama lalu pilih)</small></label>
+  <form id="formAbsensi" novalidate>
+    <label>Nama Karyawan <span class="wajib-tag">* Wajib</span></label>
     <div class="search-wrapper">
-      <input type="text" id="nama" style="padding-right:34px;" placeholder="Memuat daftar karyawan..." autocomplete="off" oninput="onKetikNama()" onclick="bukaKaryawanDropdown()">
+      <input type="text" id="nama" required style="padding-right:34px;" placeholder="Memuat daftar karyawan..." autocomplete="off" oninput="onKetikNama()" onclick="bukaKaryawanDropdown()">
       <span id="clearNamaBtn" class="clear-btn" onclick="resetPilihanKaryawan()" title="Hapus pilihan">✕</span>
       <div id="namaDropdown" class="dropdown-list"></div>
     </div>
+    <div id="errNama" class="field-error">Nama karyawan wajib dipilih dari daftar yang tersedia.</div>
 
     <label>NIP</label>
     <input type="text" id="nip" class="auto-field" placeholder="Otomatis terisi setelah pilih nama" readonly>
@@ -361,38 +332,32 @@ button.btn-submit:disabled{
     <label>Cabang (Branch)</label>
     <input type="text" id="cabang" class="auto-field" placeholder="Otomatis terisi setelah pilih nama" readonly>
 
-    <label>Jenis Absensi</label>
+    <label>Jenis Absensi <span class="wajib-tag">* Wajib</span></label>
     <div class="dropdown-wrapper">
-      <input type="text" id="jenisAbsen" class="dropdown-input" placeholder="Pilih Jenis Absensi" autocomplete="off" readonly onclick="toggleCustomDropdown('jenisDropdown')">
+      <input type="text" id="jenisAbsen" required class="dropdown-input" placeholder="Pilih Jenis Absensi" autocomplete="off" readonly onclick="toggleCustomDropdown('jenisDropdown')">
       <div id="jenisDropdown" class="dropdown-list"></div>
     </div>
+    <div id="errJenis" class="field-error">Jenis absensi wajib dipilih.</div>
 
-    <label>Keterangan <small>(wajib jika Izin / Sakit / Dinas Luar)</small></label>
-    <textarea id="keterangan" placeholder="Contoh: Shift Pagi / Izin urusan keluarga"></textarea>
+    <label>Keterangan <small style="font-weight:normal;">(wajib jika Izin / Sakit / Dinas Luar)</small></label>
+    <textarea id="keterangan" placeholder="Contoh: Shift Pagi / Izin urusan keluarga" oninput="hapusErrorField('keterangan', 'errKeterangan')"></textarea>
+    <div id="errKeterangan" class="field-error">Keterangan wajib diisi minimal 5 karakter untuk Izin, Sakit, atau Dinas Luar.</div>
 
-    <label>Foto Selfie Wajib <small>(Kamera Depan)</small></label>
-    <div class="camera-container">
-      <video id="cameraVideo" autoplay playsinline muted></video>
-      <img id="previewImg" src="" alt="Hasil Foto Selfie">
-      <div id="cameraMsg" class="camera-msg">Membuka kamera selfie...</div>
+    <label>Foto Selfie / Bukti Kehadiran <span class="wajib-tag">* Wajib</span></label>
+    <input type="file" id="foto" required accept="image/*" capture="user" onchange="previewFoto(this)">
+    <div id="errFoto" class="field-error">Foto selfie / bukti kehadiran wajib diambil atau diunggah.</div>
+    <div id="previewBox" class="preview-box">
+      <img id="previewImg" src="" alt="Preview Foto">
     </div>
 
-    <!-- Input cadangan khusus jika browser aplikasi (misal WhatsApp) memblokir kamera web -->
-    <input type="file" id="fallbackCameraInput" accept="image/*" capture="user" style="display:none;" onchange="handleFallbackCamera(this)">
-
-    <div class="camera-actions">
-      <button type="button" id="btnCapture" class="btn-cam" onclick="capturePhoto()" style="display:none;">📸 Ambil Foto Selfie</button>
-      <button type="button" id="btnRetake" class="btn-cam secondary" onclick="retakePhoto()" style="display:none;">🔄 Foto Ulang</button>
-      <button type="button" id="btnStartCam" class="btn-cam secondary" onclick="startCamera()" style="display:none;">🔄 Coba Lagi</button>
-      <button type="button" id="btnFallbackCam" class="btn-cam" onclick="bukaKameraCadangan()" style="display:none;">📷 Buka Kamera HP</button>
-    </div>
-
-    <div class="gps-status">
+    <label>Lokasi GPS <span class="wajib-tag">* Wajib Aktif</span></label>
+    <div id="gpsBox" class="gps-box">
       <span id="gpsStatus">📍 Mendeteksi lokasi GPS...</span>
       <span onclick="ambilLokasiGPS()" style="color:#2c5364; font-weight:bold; cursor:pointer; text-decoration:underline; white-space:nowrap;">🔄 Cek Ulang</span>
     </div>
+    <div id="errLokasi" class="field-error">Lokasi GPS wajib aktif dan terkunci sebelum mengirim absensi.</div>
 
-    <button type="button" id="btnAbsen" class="btn-submit" onclick="kirimAbsensi()">
+    <button type="button" id="btnAbsen" onclick="kirimAbsensi()">
       KIRIM ABSENSI
     </button>
   </form>
@@ -405,7 +370,7 @@ button.btn-submit:disabled{
       <span class="close-btn" onclick="closeSuccessModal()">&times;</span>
       <h3 style="color:#2c5364; margin-bottom:5px;">Absensi Berhasil Tercatat</h3>
       <p id="modalDetail" style="margin-top:12px; font-size:14px; line-height:1.6; color:#333;"></p>
-      <button type="button" class="btn-submit" onclick="closeSuccessModal()" style="margin-top:15px; padding:10px;">Tutup</button>
+      <button type="button" onclick="closeSuccessModal()" style="margin-top:15px; padding:10px;">Tutup</button>
     </div>
   </div>
 </div>
@@ -439,12 +404,33 @@ function toggleCustomDropdown(dropdownId){
 function selectCustomOption(inputId, dropdownId, value){
   document.getElementById(inputId).value = value;
   document.getElementById(dropdownId).classList.remove("open");
+  if(inputId === "jenisAbsen" && typeof hapusErrorField === "function"){
+    hapusErrorField("jenisAbsen", "errJenis");
+  }
 }
 
 function updateJam(){
   const now = new Date();
   const opsi = { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' };
   document.getElementById("jamLive").innerText = now.toLocaleDateString('id-ID', opsi);
+}
+
+function previewFoto(input){
+  const box = document.getElementById("previewBox");
+  const img = document.getElementById("previewImg");
+  if(input.files && input.files[0]){
+    if(typeof hapusErrorField === "function"){
+      hapusErrorField("foto", "errFoto");
+    }
+    const reader = new FileReader();
+    reader.onload = function(e){
+      img.src = e.target.result;
+      box.style.display = "block";
+    };
+    reader.readAsDataURL(input.files[0]);
+  } else {
+    box.style.display = "none";
+  }
 }
 
 document.addEventListener("DOMContentLoaded", function(){
