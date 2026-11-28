@@ -9,11 +9,10 @@ let karyawanTerpilih = null;
 
 // Live Camera State
 let mediaStream = null;
-let currentFacingMode = "user";
 let capturedBase64 = "";
 
 // ========================================
-// LIVE CAMERA CONTROLLER
+// LIVE CAMERA SELFIE CONTROLLER (MOBILE FRIENDLY)
 // ========================================
 function stopCameraStream() {
   if (mediaStream) {
@@ -29,73 +28,97 @@ async function startCamera() {
   const preview = document.getElementById("previewImg");
   const msg = document.getElementById("cameraMsg");
   const btnCapture = document.getElementById("btnCapture");
-  const btnSwitch = document.getElementById("btnSwitchCam");
   const btnRetake = document.getElementById("btnRetake");
   const btnStart = document.getElementById("btnStartCam");
+  const btnFallback = document.getElementById("btnFallbackCam");
 
   capturedBase64 = "";
   preview.style.display = "none";
   video.style.display = "none";
   msg.style.display = "block";
-  msg.innerText = "Membuka kamera...";
+  msg.innerText = "Membuka kamera selfie...";
 
   btnCapture.style.display = "none";
-  btnSwitch.style.display = "none";
   btnRetake.style.display = "none";
   btnStart.style.display = "none";
+  btnFallback.style.display = "none";
 
   stopCameraStream();
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    msg.innerText = "❌ Browser tidak mendukung kamera langsung. Gunakan Chrome atau Safari versi terbaru.";
+    msg.innerHTML = "Browser ini tidak mendukung kamera web langsung.<br>Gunakan tombol <b>Buka Kamera HP</b> di bawah:";
+    btnFallback.style.display = "inline-block";
     return;
   }
 
   try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: currentFacingMode,
-        width: { ideal: 1280 },
-        height: { ideal: 720 }
-      },
-      audio: false
+    // Prioritaskan kamera depan (selfie) tanpa paksaan resolusi kaku agar lancar di semua HP
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user" },
+        audio: false
+      });
+    } catch (firstErr) {
+      // Cadangan jika perangkat menolak parameter facingMode
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: false
+      });
+    }
+
+    video.setAttribute("playsinline", "");
+    video.setAttribute("autoplay", "");
+    video.setAttribute("muted", "");
+    video.muted = true;
+    video.srcObject = mediaStream;
+    video.style.transform = "scaleX(-1)";
+
+    // Tunggu metadata video siap di smartphone sebelum play()
+    await new Promise(function(resolve) {
+      let resolved = false;
+      video.onloadedmetadata = function() {
+        if (!resolved) {
+          resolved = true;
+          resolve();
+        }
+      };
+      setTimeout(function() {
+        if (!resolved) {
+          resolved = true;
+          resolve();
+        }
+      }, 1500);
     });
 
-    video.srcObject = mediaStream;
-    video.style.transform = currentFacingMode === "user" ? "scaleX(-1)" : "scaleX(1)";
     await video.play();
 
     msg.style.display = "none";
     video.style.display = "block";
     btnCapture.style.display = "inline-block";
-    btnSwitch.style.display = "inline-block";
   } catch (err) {
     console.error("Camera error:", err);
-    msg.innerText = "❌ Izin kamera ditolak / kamera sedang dipakai aplikasi lain. Izinkan akses kamera lalu klik Aktifkan Kamera.";
+    msg.innerHTML =
+      "Kamera web diblokir atau belum diizinkan.<br>" +
+      "<small>Pastikan izin kamera aktif (disarankan buka lewat Google Chrome / Safari), atau gunakan tombol <b>Buka Kamera HP</b>:</small>";
     btnStart.style.display = "inline-block";
+    btnFallback.style.display = "inline-block";
   }
-}
-
-function switchCamera() {
-  currentFacingMode = currentFacingMode === "user" ? "environment" : "user";
-  startCamera();
 }
 
 function capturePhoto() {
   const video = document.getElementById("cameraVideo");
   const preview = document.getElementById("previewImg");
   const btnCapture = document.getElementById("btnCapture");
-  const btnSwitch = document.getElementById("btnSwitchCam");
   const btnRetake = document.getElementById("btnRetake");
 
-  if (!mediaStream || video.videoWidth === 0) {
+  if (!mediaStream) {
     alert("Kamera belum siap, silakan tunggu sebentar.");
     return;
   }
 
   const maxSize = 1024;
-  let width = video.videoWidth;
-  let height = video.videoHeight;
+  let width = video.videoWidth || video.clientWidth || 640;
+  let height = video.videoHeight || video.clientHeight || 480;
 
   if (width > height && width > maxSize) {
     height = Math.round((height * maxSize) / width);
@@ -121,15 +144,86 @@ function capturePhoto() {
   preview.style.display = "block";
   video.style.display = "none";
 
-  // Hentikan kamera sementara setelah foto diambil agar hemat baterai
   stopCameraStream();
 
   btnCapture.style.display = "none";
-  btnSwitch.style.display = "none";
   btnRetake.style.display = "inline-block";
 }
 
+function bukaKameraCadangan() {
+  const fallbackInput = document.getElementById("fallbackCameraInput");
+  if (fallbackInput) {
+    fallbackInput.click();
+  }
+}
+
+function handleFallbackCamera(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+
+  if (!file.type || file.type.indexOf("image/") !== 0) {
+    alert("File harus berupa foto selfie!");
+    input.value = "";
+    return;
+  }
+
+  // Tolak foto lama dari galeri (maksimal 3 menit sejak diambil kamera)
+  if (file.lastModified && (Date.now() - file.lastModified > 3 * 60 * 1000)) {
+    alert("Foto terdeteksi dari galeri lama! Wajib mengambil foto selfie baru saat ini.");
+    input.value = "";
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(event) {
+    const img = new Image();
+    img.onload = function() {
+      const maxSize = 1024;
+      let width = img.width;
+      let height = img.height;
+
+      if (width > height && width > maxSize) {
+        height = Math.round((height * maxSize) / width);
+        width = maxSize;
+      } else if (height > maxSize) {
+        width = Math.round((width * maxSize) / height);
+        height = maxSize;
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
+      capturedBase64 = dataUrl.split(",")[1];
+
+      const preview = document.getElementById("previewImg");
+      const video = document.getElementById("cameraVideo");
+      const msg = document.getElementById("cameraMsg");
+
+      preview.src = dataUrl;
+      preview.style.display = "block";
+      video.style.display = "none";
+      msg.style.display = "none";
+
+      document.getElementById("btnCapture").style.display = "none";
+      document.getElementById("btnStartCam").style.display = "none";
+      document.getElementById("btnFallbackCam").style.display = "none";
+      document.getElementById("btnRetake").style.display = "inline-block";
+    };
+    img.src = event.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 function retakePhoto() {
+  const fallbackInput = document.getElementById("fallbackCameraInput");
+  if (fallbackInput) fallbackInput.value = "";
   startCamera();
 }
 
@@ -365,13 +459,11 @@ async function kirimAbsensi() {
       return resetButton();
     }
 
-    // Wajibkan foto dari kamera langsung
     if (!capturedBase64) {
-      alert("Silakan klik tombol 'Ambil Foto' pada kamera terlebih dahulu!");
+      alert("Silakan ambil foto selfie terlebih dahulu!");
       return resetButton();
     }
 
-    // Wajibkan GPS aktif
     if (!koordinatGPS) {
       hasil.innerHTML = "Mendeteksi lokasi GPS...";
       const lokasiBerhasil = await ambilLokasiGPS();
@@ -412,11 +504,12 @@ async function kirimAbsensi() {
       `;
       document.getElementById("successModal").style.display = "flex";
 
-      // Reset form & aktifkan kamera kembali untuk absensi berikutnya
       document.getElementById("formAbsensi").reset();
       karyawanTerpilih = null;
       const clearBtn = document.getElementById("clearNamaBtn");
       if (clearBtn) clearBtn.style.display = "none";
+      const fallbackInput = document.getElementById("fallbackCameraInput");
+      if (fallbackInput) fallbackInput.value = "";
       hasilFilterKaryawan = daftarKaryawan;
       renderKaryawanDropdown(hasilFilterKaryawan);
       hasil.innerHTML = "";
