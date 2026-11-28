@@ -1,2 +1,0 @@
-# ABS
-untuk absensi manual
