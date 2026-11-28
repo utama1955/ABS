@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Absensi Karyawan</title>
+<link rel="icon" type="image/png" href="icon.png">
+
+<style>
+body{
+  margin:0;
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  padding:15px;
+  box-sizing:border-box;
+}
+
+.modal{
+  display:none;
+  position:fixed;
+  left:0;
+  top:0;
+  width:100%;
+  height:100%;
+  background:rgba(0,0,0,0.6);
+  justify-content:center;
+  align-items:center;
+  z-index:1000;
+}
+
+.modal-content{
+  background:white;
+  width:90%;
+  max-width:420px;
+  padding:25px;
+  border-radius:12px;
+  box-shadow:0 15px 35px rgba(0,0,0,0.3);
+  position:relative;
+  text-align:center;
+  animation:fadeIn 0.2s ease-in-out;
+}
+
+@keyframes fadeIn{
+  from{opacity:0; transform:scale(0.95);}
+  to{opacity:1; transform:scale(1);}
+}
+
+.close-btn{
+  position:absolute;
+  top:10px;
+  right:15px;
+  font-size:22px;
+  font-weight:bold;
+  color:#e74c3c;
+  cursor:pointer;
+}
+
+.container{
+  background:white;
+  width:100%;
+  max-width:450px;
+  padding:25px;
+  border-radius:12px;
+  box-shadow:0 10px 25px rgba(0,0,0,0.3);
+  box-sizing:border-box;
+}
+
+h2{
+  text-align:center;
+  margin-top:0;
+  margin-bottom:5px;
+  color:#333;
+  font-size:20px;
+}
+
+.jam-live{
+  text-align:center;
+  font-size:13px;
+  color:#2c5364;
+  font-weight:bold;
+  margin-bottom:15px;
+}
+
+label{
+  display:block;
+  margin-top:12px;
+  font-size:14px;
+  font-weight:500;
+}
+
+input, textarea, select{
+  width:100%;
+  padding:12px;
+  margin-top:6px;
+  box-sizing:border-box;
+  font-size:14px;
+  border:1px solid #ccc;
+  border-radius:6px;
+  transition:0.3s;
+}
+
+input:focus,
+textarea:focus,
+select:focus{
+  border-color:#2c5364;
+  outline:none;
+  box-shadow:0 0 5px rgba(44,83,100,0.5);
+}
+
+.dropdown-wrapper{
+  position:relative;
+}
+
+.dropdown-wrapper::after{
+  content:"▼";
+  position:absolute;
+  right:14px;
+  top:calc(50% + 3px);
+  transform:translateY(-50%);
+  font-size:11px;
+  color:#555;
+  pointer-events:none;
+}
+
+.dropdown-input{
+  background:white;
+  cursor:pointer;
+  padding-right:34px;
+}
+
+.dropdown-list{
+  display:none;
+  position:absolute;
+  left:0;
+  right:0;
+  top:100%;
+  z-index:20;
+  background:white;
+  border:1px solid #ccc;
+  border-radius:6px;
+  box-shadow:0 8px 18px rgba(0,0,0,0.18);
+  margin-top:4px;
+  max-height:252px;
+  overflow-y:auto;
+}
+
+.dropdown-list.open{
+  display:block;
+}
+
+.dropdown-option{
+  padding:12px;
+  font-size:14px;
+  cursor:pointer;
+  border-bottom:1px solid #eee;
+}
+
+.dropdown-option:hover,
+.dropdown-option.active{
+  background:#eef4f6;
+}
+
+textarea{
+  resize:vertical;
+  min-height:70px;
+}
+
+.preview-box{
+  margin-top:10px;
+  text-align:center;
+  display:none;
+}
+
+.preview-box img{
+  max-width:100%;
+  max-height:200px;
+  border-radius:8px;
+  border:1px solid #ddd;
+}
+
+.gps-status{
+  margin-top:8px;
+  font-size:12px;
+  color:#555;
+}
+
+button{
+  width:100%;
+  padding:14px;
+  margin-top:18px;
+  background:#2c5364;
+  color:white;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+  font-size:15px;
+  font-weight:bold;
+  transition:0.3s;
+}
+
+button:hover{
+  background:#203a43;
+}
+
+button:disabled{
+  background:#95a5a6;
+  cursor:not-allowed;
+}
+
+#hasil{
+  margin-top:15px;
+  text-align:center;
+  font-size:14px;
+}
+
+@media (max-width:480px){
+  .container{
+    padding:20px;
+    border-radius:10px;
+  }
+  h2{
+    font-size:18px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <h2>FORM ABSENSI</h2>
+  <div id="jamLive" class="jam-live">Memuat waktu...</div>
+
+  <form id="formAbsensi">
+    <label>Nama Karyawan</label>
+    <input type="text" id="nama" placeholder="Masukkan nama lengkap">
+
+    <label>Cabang</label>
+    <div class="dropdown-wrapper">
+      <input type="text" id="cabang" class="dropdown-input" placeholder="Pilih Cabang" autocomplete="off" readonly onclick="toggleCustomDropdown('cabangDropdown')">
+      <div id="cabangDropdown" class="dropdown-list"></div>
+    </div>
+
+    <label>Jenis Absensi</label>
+    <div class="dropdown-wrapper">
+      <input type="text" id="jenisAbsen" class="dropdown-input" placeholder="Pilih Jenis Absensi" autocomplete="off" readonly onclick="toggleCustomDropdown('jenisDropdown')">
+      <div id="jenisDropdown" class="dropdown-list"></div>
+    </div>
+
+    <label>Keterangan <small>(wajib jika Izin / Sakit / Dinas Luar)</small></label>
+    <textarea id="keterangan" placeholder="Contoh: Shift Pagi / Izin urusan keluarga"></textarea>
+
+    <label>Foto Selfie / Bukti Kehadiran</label>
+    <input type="file" id="foto" accept="image/*" capture="user" onchange="previewFoto(this)">
+    <div id="previewBox" class="preview-box">
+      <img id="previewImg" src="" alt="Preview Foto">
+    </div>
+
+    <div id="gpsStatus" class="gps-status">📍 Mendeteksi lokasi GPS...</div>
+
+    <button type="button" id="btnAbsen" onclick="kirimAbsensi()">
+      KIRIM ABSENSI
+    </button>
+  </form>
+
+  <div id="hasil"></div>
+
+  <!-- MODAL SUCCESS -->
+  <div id="successModal" class="modal">
+    <div class="modal-content">
+      <span class="close-btn" onclick="closeSuccessModal()">&times;</span>
+      <h3 style="color:#2c5364; margin-bottom:5px;">Absensi Berhasil Tercatat</h3>
+      <p id="modalDetail" style="margin-top:12px; font-size:14px; line-height:1.6; color:#333;"></p>
+      <button type="button" onclick="closeSuccessModal()" style="margin-top:15px; padding:10px;">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+const cabangOptions = [
+  "Manajemen",
+  "Mataram",
+  "Setiabudi",
+  "Siliwangi",
+  "Majapahit",
+  "Mijen",
+  "Pekalongan",
+  "Kedungwuni",
+  "Tanahmas",
+  "Ungaran",
+  "Salatiga",
+  "Mranggen",
+  "Weleri",
+  "BSB",
+  "Kedungmundu",
+  "Ngaliyan JTN",
+  "Batang",
+  "Kajen",
+  "Wolter",
+  "Pabelan",
+  "BSD"
+];
+
+const jenisOptions = [
+  "Absen Masuk",
+  "Absen Pulang",
+  "Izin",
+  "Sakit",
+  "Dinas Luar"
+];
+
+function renderDropdown(dropdownId, inputId, options){
+  const dropdown = document.getElementById(dropdownId);
+  if(!dropdown) return;
+  dropdown.innerHTML = options.map(function(item){
+    return `<div class="dropdown-option" onclick="selectCustomOption('${inputId}', '${dropdownId}', '${item}')">${item}</div>`;
+  }).join("");
+}
+
+function toggleCustomDropdown(dropdownId){
+  document.querySelectorAll(".dropdown-list").forEach(function(list){
+    if(list.id !== dropdownId) list.classList.remove("open");
+  });
+  const dropdown = document.getElementById(dropdownId);
+  if(dropdown) dropdown.classList.toggle("open");
+}
+
+function selectCustomOption(inputId, dropdownId, value){
+  document.getElementById(inputId).value = value;
+  document.getElementById(dropdownId).classList.remove("open");
+}
+
+function updateJam(){
+  const now = new Date();
+  const opsi = { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' };
+  document.getElementById("jamLive").innerText = now.toLocaleDateString('id-ID', opsi);
+}
+
+function previewFoto(input){
+  const box = document.getElementById("previewBox");
+  const img = document.getElementById("previewImg");
+  if(input.files && input.files[0]){
+    const reader = new FileReader();
+    reader.onload = function(e){
+      img.src = e.target.result;
+      box.style.display = "block";
+    };
+    reader.readAsDataURL(input.files[0]);
+  } else {
+    box.style.display = "none";
+  }
+}
+
+document.addEventListener("DOMContentLoaded", function(){
+  renderDropdown("cabangDropdown", "cabang", cabangOptions);
+  renderDropdown("jenisDropdown", "jenisAbsen", jenisOptions);
+  updateJam();
+  setInterval(updateJam, 1000);
+
+  const fullUsername = localStorage.getItem("username") || "";
+  if(fullUsername){
+    document.getElementById("nama").value = fullUsername.split('@')[0].toUpperCase();
+  }
+});
+
+document.addEventListener("click", function(event){
+  if(!event.target.closest(".dropdown-wrapper")){
+    document.querySelectorAll(".dropdown-list").forEach(function(dropdown){
+      dropdown.classList.remove("open");
+    });
+  }
+});
+</script>
+<script src="absensi.js"></script>
+
+</body>
+</html>
