@@ -217,7 +217,7 @@ textarea{
   min-height:70px;
 }
 
-/* LIVE CAMERA STYLING */
+/* LIVE CAMERA SELFIE STYLING */
 .camera-container{
   margin-top:8px;
   background:#111;
@@ -226,28 +226,33 @@ textarea{
   border:1px solid #ccc;
   position:relative;
   text-align:center;
+  min-height:180px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
 }
 
 .camera-container video{
   width:100%;
-  max-height:280px;
-  display:block;
+  max-height:300px;
+  display:none;
   object-fit:cover;
   transform:scaleX(-1);
 }
 
 .camera-container img{
   width:100%;
-  max-height:280px;
+  max-height:300px;
   display:none;
   object-fit:cover;
 }
 
 .camera-msg{
-  padding:20px 12px;
+  padding:22px 14px;
   color:#fff;
   font-size:13px;
-  display:none;
+  line-height:1.5;
+  display:block;
 }
 
 .camera-actions{
@@ -257,9 +262,10 @@ textarea{
 }
 
 .btn-cam{
+  width:100%;
   margin-top:0;
-  padding:10px 12px;
-  font-size:13px;
+  padding:11px 12px;
+  font-size:14px;
   border-radius:6px;
   background:#1f6f8b;
   color:white;
@@ -364,18 +370,21 @@ button.btn-submit:disabled{
     <label>Keterangan <small>(wajib jika Izin / Sakit / Dinas Luar)</small></label>
     <textarea id="keterangan" placeholder="Contoh: Shift Pagi / Izin urusan keluarga"></textarea>
 
-    <label>Foto Selfie Langsung <small>(Kamera Web)</small></label>
+    <label>Foto Selfie Wajib <small>(Kamera Depan)</small></label>
     <div class="camera-container">
       <video id="cameraVideo" autoplay playsinline muted></video>
       <img id="previewImg" src="" alt="Hasil Foto Selfie">
-      <div id="cameraMsg" class="camera-msg">Memuat kamera...</div>
+      <div id="cameraMsg" class="camera-msg">Membuka kamera selfie...</div>
     </div>
 
+    <!-- Input cadangan khusus jika browser aplikasi (misal WhatsApp) memblokir kamera web -->
+    <input type="file" id="fallbackCameraInput" accept="image/*" capture="user" style="display:none;" onchange="handleFallbackCamera(this)">
+
     <div class="camera-actions">
-      <button type="button" id="btnCapture" class="btn-cam" onclick="capturePhoto()">📸 Ambil Foto</button>
-      <button type="button" id="btnSwitchCam" class="btn-cam secondary" onclick="switchCamera()">🔄 Putar Kamera</button>
+      <button type="button" id="btnCapture" class="btn-cam" onclick="capturePhoto()" style="display:none;">📸 Ambil Foto Selfie</button>
       <button type="button" id="btnRetake" class="btn-cam secondary" onclick="retakePhoto()" style="display:none;">🔄 Foto Ulang</button>
-      <button type="button" id="btnStartCam" class="btn-cam" onclick="startCamera()" style="display:none;">📷 Aktifkan Kamera</button>
+      <button type="button" id="btnStartCam" class="btn-cam secondary" onclick="startCamera()" style="display:none;">🔄 Coba Lagi</button>
+      <button type="button" id="btnFallbackCam" class="btn-cam" onclick="bukaKameraCadangan()" style="display:none;">📷 Buka Kamera HP</button>
     </div>
 
     <div class="gps-status">
