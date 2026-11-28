@@ -111,6 +111,13 @@ select:focus{
   box-shadow:0 0 5px rgba(44,83,100,0.5);
 }
 
+input[readonly].auto-field{
+  background-color:#f0f2f5;
+  color:#333;
+  cursor:not-allowed;
+  font-weight:500;
+}
+
 .dropdown-wrapper{
   position:relative;
 }
@@ -124,6 +131,26 @@ select:focus{
   font-size:11px;
   color:#555;
   pointer-events:none;
+}
+
+.search-wrapper{
+  position:relative;
+}
+
+.clear-btn{
+  display:none;
+  position:absolute;
+  right:12px;
+  top:calc(50% + 3px);
+  transform:translateY(-50%);
+  font-size:15px;
+  color:#888;
+  cursor:pointer;
+  padding:2px 6px;
+}
+
+.clear-btn:hover{
+  color:#e74c3c;
 }
 
 .dropdown-input{
@@ -153,7 +180,7 @@ select:focus{
 }
 
 .dropdown-option{
-  padding:12px;
+  padding:10px 12px;
   font-size:14px;
   cursor:pointer;
   border-bottom:1px solid #eee;
@@ -162,6 +189,13 @@ select:focus{
 .dropdown-option:hover,
 .dropdown-option.active{
   background:#eef4f6;
+}
+
+.option-sub{
+  display:block;
+  font-size:12px;
+  color:#666;
+  margin-top:2px;
 }
 
 textarea{
@@ -186,6 +220,10 @@ textarea{
   margin-top:8px;
   font-size:12px;
   color:#555;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
 }
 
 button{
@@ -236,14 +274,18 @@ button:disabled{
   <div id="jamLive" class="jam-live">Memuat waktu...</div>
 
   <form id="formAbsensi">
-    <label>Nama Karyawan</label>
-    <input type="text" id="nama" placeholder="Masukkan nama lengkap">
-
-    <label>Cabang</label>
-    <div class="dropdown-wrapper">
-      <input type="text" id="cabang" class="dropdown-input" placeholder="Pilih Cabang" autocomplete="off" readonly onclick="toggleCustomDropdown('cabangDropdown')">
-      <div id="cabangDropdown" class="dropdown-list"></div>
+    <label>Nama Karyawan <small>(ketik huruf nama lalu pilih)</small></label>
+    <div class="search-wrapper">
+      <input type="text" id="nama" style="padding-right:34px;" placeholder="Memuat daftar karyawan..." autocomplete="off" oninput="onKetikNama()" onclick="bukaKaryawanDropdown()">
+      <span id="clearNamaBtn" class="clear-btn" onclick="resetPilihanKaryawan()" title="Hapus pilihan">✕</span>
+      <div id="namaDropdown" class="dropdown-list"></div>
     </div>
+
+    <label>NIP</label>
+    <input type="text" id="nip" class="auto-field" placeholder="Otomatis terisi setelah pilih nama" readonly>
+
+    <label>Cabang (Branch)</label>
+    <input type="text" id="cabang" class="auto-field" placeholder="Otomatis terisi setelah pilih nama" readonly>
 
     <label>Jenis Absensi</label>
     <div class="dropdown-wrapper">
@@ -260,7 +302,7 @@ button:disabled{
       <img id="previewImg" src="" alt="Preview Foto">
     </div>
 
-    <div class="gps-status" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+    <div class="gps-status">
       <span id="gpsStatus">📍 Mendeteksi lokasi GPS...</span>
       <span onclick="ambilLokasiGPS()" style="color:#2c5364; font-weight:bold; cursor:pointer; text-decoration:underline; white-space:nowrap;">🔄 Cek Ulang</span>
     </div>
@@ -285,30 +327,6 @@ button:disabled{
 
 <script src="config.js"></script>
 <script>
-const cabangOptions = [
-  "Manajemen",
-  "Mataram",
-  "Setiabudi",
-  "Siliwangi",
-  "Majapahit",
-  "Mijen",
-  "Pekalongan",
-  "Kedungwuni",
-  "Tanahmas",
-  "Ungaran",
-  "Salatiga",
-  "Mranggen",
-  "Weleri",
-  "BSB",
-  "Kedungmundu",
-  "Ngaliyan JTN",
-  "Batang",
-  "Kajen",
-  "Wolter",
-  "Pabelan",
-  "BSD"
-];
-
 const jenisOptions = [
   "Absen Masuk",
   "Absen Pulang",
@@ -360,19 +378,13 @@ function previewFoto(input){
 }
 
 document.addEventListener("DOMContentLoaded", function(){
-  renderDropdown("cabangDropdown", "cabang", cabangOptions);
   renderDropdown("jenisDropdown", "jenisAbsen", jenisOptions);
   updateJam();
   setInterval(updateJam, 1000);
-
-  const fullUsername = localStorage.getItem("username") || "";
-  if(fullUsername){
-    document.getElementById("nama").value = fullUsername.split('@')[0].toUpperCase();
-  }
 });
 
 document.addEventListener("click", function(event){
-  if(!event.target.closest(".dropdown-wrapper")){
+  if(!event.target.closest(".dropdown-wrapper") && !event.target.closest(".search-wrapper")){
     document.querySelectorAll(".dropdown-list").forEach(function(dropdown){
       dropdown.classList.remove("open");
     });
