@@ -2,31 +2,65 @@
 // GLOBAL LOCK (ANTI DOUBLE SUBMIT)
 // ========================================
 let isProcessing = false;
-let koordinatGPS = "Tidak terdeteksi";
+let koordinatGPS = "";
 
 // ========================================
-// DETEKSI LOKASI GPS OTOMATIS
+// DETEKSI LOKASI GPS (WAJIB AKTIF)
 // ========================================
-if ("geolocation" in navigator) {
-  navigator.geolocation.getCurrentPosition(
-    function(pos) {
-      const lat = pos.coords.latitude.toFixed(6);
-      const lng = pos.coords.longitude.toFixed(6);
-      koordinatGPS = `https://maps.google.com/?q=${lat},${lng}`;
-      const gpsEl = document.getElementById("gpsStatus");
+function ambilLokasiGPS() {
+  const gpsEl = document.getElementById("gpsStatus");
+  if (gpsEl) {
+    gpsEl.style.color = "#555";
+    gpsEl.innerHTML = "📍 Mendeteksi lokasi GPS...";
+  }
+
+  return new Promise(function(resolve) {
+    if (!("geolocation" in navigator)) {
+      koordinatGPS = "";
       if (gpsEl) {
-        gpsEl.innerHTML = `📍 Lokasi terdeteksi (${lat}, ${lng})`;
+        gpsEl.style.color = "#e74c3c";
+        gpsEl.innerHTML = "❌ Browser tidak mendukung GPS";
       }
-    },
-    function() {
-      const gpsEl = document.getElementById("gpsStatus");
-      if (gpsEl) {
-        gpsEl.innerHTML = "📍 Lokasi GPS tidak diizinkan / tidak aktif";
-      }
-    },
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
+      resolve(false);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      function(pos) {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        koordinatGPS = `https://maps.google.com/?q=${lat},${lng}`;
+        if (gpsEl) {
+          gpsEl.style.color = "#27ae60";
+          gpsEl.innerHTML = `📍 Lokasi terkunci (${lat}, ${lng})`;
+        }
+        resolve(true);
+      },
+      function(err) {
+        koordinatGPS = "";
+        let pesan = "❌ Lokasi GPS tidak aktif / izin ditolak";
+        if (err && err.code === 1) {
+          pesan = "❌ Izin lokasi ditolak! Aktifkan izin lokasi di browser";
+        } else if (err && err.code === 2) {
+          pesan = "❌ GPS HP mati! Nyalakan Lokasi lalu klik Cek Ulang";
+        } else if (err && err.code === 3) {
+          pesan = "❌ Waktu deteksi GPS habis, klik Cek Ulang";
+        }
+        if (gpsEl) {
+          gpsEl.style.color = "#e74c3c";
+          gpsEl.innerHTML = pesan;
+        }
+        resolve(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  });
 }
+
+// Jalankan deteksi lokasi otomatis saat halaman dibuka
+document.addEventListener("DOMContentLoaded", function() {
+  ambilLokasiGPS();
+});
 
 // ========================================
 // SANITASI INPUT
@@ -103,7 +137,6 @@ async function kirimAbsensi() {
   btn.innerText = "Memproses...";
 
   try {
-    // Ambil nilai dari form
     const nama = document.getElementById("nama").value.trim();
     const cabang = document.getElementById("cabang").value.trim();
     const jenisAbsen = document.getElementById("jenisAbsen").value.trim();
@@ -139,6 +172,17 @@ async function kirimAbsensi() {
       return resetButton();
     }
 
+    // WAJIBKAN LOKASI GPS AKTIF
+    if (!koordinatGPS) {
+      hasil.innerHTML = "Mendeteksi lokasi GPS...";
+      const lokasiBerhasil = await ambilLokasiGPS();
+      if (!lokasiBerhasil || !koordinatGPS) {
+        hasil.innerHTML = "";
+        alert("Lokasi GPS wajib aktif! Nyalakan GPS HP dan izinkan akses lokasi pada browser, lalu coba kirim lagi.");
+        return resetButton();
+      }
+    }
+
     // Kompres foto
     hasil.innerHTML = "Mengompres foto...";
     const base64Foto = await compressFotoBase64(fileFoto);
@@ -172,10 +216,11 @@ async function kirimAbsensi() {
       `;
       document.getElementById("successModal").style.display = "flex";
 
-      // Reset form & sembunyikan preview foto
+      // Reset form & perbarui titik lokasi untuk absensi berikutnya
       document.getElementById("formAbsensi").reset();
       document.getElementById("previewBox").style.display = "none";
       hasil.innerHTML = "";
+      ambilLokasiGPS();
     } else {
       hasil.innerHTML = `<span style="color:red;">Gagal menyimpan: ${data.message || "Terjadi kesalahan di server"}</span>`;
     }
