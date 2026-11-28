@@ -7,6 +7,132 @@ let daftarKaryawan = [];
 let hasilFilterKaryawan = [];
 let karyawanTerpilih = null;
 
+// Live Camera State
+let mediaStream = null;
+let currentFacingMode = "user";
+let capturedBase64 = "";
+
+// ========================================
+// LIVE CAMERA CONTROLLER
+// ========================================
+function stopCameraStream() {
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(function(track) {
+      track.stop();
+    });
+    mediaStream = null;
+  }
+}
+
+async function startCamera() {
+  const video = document.getElementById("cameraVideo");
+  const preview = document.getElementById("previewImg");
+  const msg = document.getElementById("cameraMsg");
+  const btnCapture = document.getElementById("btnCapture");
+  const btnSwitch = document.getElementById("btnSwitchCam");
+  const btnRetake = document.getElementById("btnRetake");
+  const btnStart = document.getElementById("btnStartCam");
+
+  capturedBase64 = "";
+  preview.style.display = "none";
+  video.style.display = "none";
+  msg.style.display = "block";
+  msg.innerText = "Membuka kamera...";
+
+  btnCapture.style.display = "none";
+  btnSwitch.style.display = "none";
+  btnRetake.style.display = "none";
+  btnStart.style.display = "none";
+
+  stopCameraStream();
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    msg.innerText = "❌ Browser tidak mendukung kamera langsung. Gunakan Chrome atau Safari versi terbaru.";
+    return;
+  }
+
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: currentFacingMode,
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
+      },
+      audio: false
+    });
+
+    video.srcObject = mediaStream;
+    video.style.transform = currentFacingMode === "user" ? "scaleX(-1)" : "scaleX(1)";
+    await video.play();
+
+    msg.style.display = "none";
+    video.style.display = "block";
+    btnCapture.style.display = "inline-block";
+    btnSwitch.style.display = "inline-block";
+  } catch (err) {
+    console.error("Camera error:", err);
+    msg.innerText = "❌ Izin kamera ditolak / kamera sedang dipakai aplikasi lain. Izinkan akses kamera lalu klik Aktifkan Kamera.";
+    btnStart.style.display = "inline-block";
+  }
+}
+
+function switchCamera() {
+  currentFacingMode = currentFacingMode === "user" ? "environment" : "user";
+  startCamera();
+}
+
+function capturePhoto() {
+  const video = document.getElementById("cameraVideo");
+  const preview = document.getElementById("previewImg");
+  const btnCapture = document.getElementById("btnCapture");
+  const btnSwitch = document.getElementById("btnSwitchCam");
+  const btnRetake = document.getElementById("btnRetake");
+
+  if (!mediaStream || video.videoWidth === 0) {
+    alert("Kamera belum siap, silakan tunggu sebentar.");
+    return;
+  }
+
+  const maxSize = 1024;
+  let width = video.videoWidth;
+  let height = video.videoHeight;
+
+  if (width > height && width > maxSize) {
+    height = Math.round((height * maxSize) / width);
+    width = maxSize;
+  } else if (height > maxSize) {
+    width = Math.round((width * maxSize) / height);
+    height = maxSize;
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(video, 0, 0, width, height);
+
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
+  capturedBase64 = dataUrl.split(",")[1];
+
+  preview.src = dataUrl;
+  preview.style.display = "block";
+  video.style.display = "none";
+
+  // Hentikan kamera sementara setelah foto diambil agar hemat baterai
+  stopCameraStream();
+
+  btnCapture.style.display = "none";
+  btnSwitch.style.display = "none";
+  btnRetake.style.display = "inline-block";
+}
+
+function retakePhoto() {
+  startCamera();
+}
+
 // ========================================
 // MUAT DAFTAR KARYAWAN (NAMA, NIP, CABANG)
 // ========================================
@@ -78,7 +204,6 @@ function bukaKaryawanDropdown() {
 }
 
 function onKetikNama() {
-  // Jika teks diubah setelah memilih, kosongkan NIP & Cabang agar tidak salah data
   karyawanTerpilih = null;
   document.getElementById("nip").value = "";
   document.getElementById("cabang").value = "";
@@ -198,67 +323,16 @@ function ambilLokasiGPS() {
 document.addEventListener("DOMContentLoaded", function() {
   muatDataKaryawan();
   ambilLokasiGPS();
+  startCamera();
 });
 
 // ========================================
-// SANITASI & KOMPRES FOTO
+// SANITASI & KIRIM DATA ABSENSI
 // ========================================
 function cleanInput(text) {
   return text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function compressFotoBase64(file) {
-  return new Promise(function(resolve, reject) {
-    const reader = new FileReader();
-
-    reader.onload = function(event) {
-      const img = new Image();
-
-      img.onload = function() {
-        const maxSize = 1024;
-        let width = img.width;
-        let height = img.height;
-
-        if (width > height && width > maxSize) {
-          height = Math.round((height * maxSize) / width);
-          width = maxSize;
-        } else if (height > maxSize) {
-          width = Math.round((width * maxSize) / height);
-          height = maxSize;
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
-
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
-        const base64Clean = dataUrl.split(",")[1];
-        resolve(base64Clean);
-      };
-
-      img.onerror = function() {
-        reject(new Error("Format foto tidak bisa diproses"));
-      };
-
-      img.src = event.target.result;
-    };
-
-    reader.onerror = function() {
-      reject(new Error("Foto tidak bisa dibaca"));
-    };
-
-    reader.readAsDataURL(file);
-  });
-}
-
-// ========================================
-// KIRIM DATA ABSENSI
-// ========================================
 async function kirimAbsensi() {
   if (isProcessing) return;
   isProcessing = true;
@@ -272,9 +346,7 @@ async function kirimAbsensi() {
   try {
     const jenisAbsen = document.getElementById("jenisAbsen").value.trim();
     const keterangan = document.getElementById("keterangan").value.trim();
-    const fileFoto = document.getElementById("foto").files[0];
 
-    // Pastikan nama sudah dipilih dari daftar dropdown DataKaryawan
     if (!karyawanTerpilih) {
       alert("Silakan ketik dan pilih Nama Karyawan dari daftar yang muncul!");
       return resetButton();
@@ -293,13 +365,9 @@ async function kirimAbsensi() {
       return resetButton();
     }
 
-    if (!fileFoto) {
-      alert("Foto selfie / bukti kehadiran wajib diambil!");
-      return resetButton();
-    }
-
-    if (!fileFoto.type || fileFoto.type.indexOf("image/") !== 0) {
-      alert("File lampiran harus berupa foto/gambar");
+    // Wajibkan foto dari kamera langsung
+    if (!capturedBase64) {
+      alert("Silakan klik tombol 'Ambil Foto' pada kamera terlebih dahulu!");
       return resetButton();
     }
 
@@ -314,12 +382,7 @@ async function kirimAbsensi() {
       }
     }
 
-    // Kompres foto
-    hasil.innerHTML = "Mengompres foto...";
-    const base64Foto = await compressFotoBase64(fileFoto);
-
-    // Kirim ke Apps Script
-    hasil.innerHTML = "Menyimpan absensi ke Google Drive...";
+    hasil.innerHTML = "Memeriksa data & menyimpan absensi...";
 
     const formData = new FormData();
     formData.append("nip", karyawanTerpilih.nip);
@@ -329,7 +392,7 @@ async function kirimAbsensi() {
     formData.append("keterangan", cleanInput(keterangan || "-"));
     formData.append("lokasi", koordinatGPS);
     formData.append("client_time", new Date().toLocaleString("id-ID"));
-    formData.append("foto_base64", base64Foto);
+    formData.append("foto_base64", capturedBase64);
     formData.append("foto_type", "image/jpeg");
 
     const response = await fetch(API_URL, {
@@ -349,18 +412,18 @@ async function kirimAbsensi() {
       `;
       document.getElementById("successModal").style.display = "flex";
 
-      // Reset form & state pilihan
+      // Reset form & aktifkan kamera kembali untuk absensi berikutnya
       document.getElementById("formAbsensi").reset();
       karyawanTerpilih = null;
       const clearBtn = document.getElementById("clearNamaBtn");
       if (clearBtn) clearBtn.style.display = "none";
-      document.getElementById("previewBox").style.display = "none";
       hasilFilterKaryawan = daftarKaryawan;
       renderKaryawanDropdown(hasilFilterKaryawan);
       hasil.innerHTML = "";
       ambilLokasiGPS();
+      startCamera();
     } else {
-      hasil.innerHTML = `<span style="color:red;">Gagal menyimpan: ${data.message || "Terjadi kesalahan di server"}</span>`;
+      hasil.innerHTML = `<span style="color:red;">${escapeHtml(data.message || "Gagal menyimpan absensi")}</span>`;
     }
   } catch (err) {
     console.error(err);
